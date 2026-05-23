@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AI Vibe Studio - Professional Suite</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@200;400;700&family=Noto+Sans+KR:wght@300;400;500;700&family=Playfair+Display:ital,wght@1,400&display=swap');
+        
+        :root { --amber: #fbbf24; }
+        body { 
+            font-family: 'Noto Sans KR', sans-serif; 
+            background: #020617; 
+            color: #f8fafc;
+            min-height: 100vh; margin: 0; 
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            overflow-x: hidden;
+        }
+
+        .glass-panel { 
+            background: rgba(15, 23, 42, 0.9); 
+            backdrop-filter: blur(25px); 
+            border: 1px solid rgba(255, 255, 255, 0.1); 
+        }
+
+        .mode-card {
+            transition: all 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+            cursor: pointer;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        .mode-card:hover {
+            transform: scale(1.03);
+            border-color: var(--amber);
+            box-shadow: 0 0 40px rgba(251, 191, 36, 0.15);
+        }
+
+        .tab-btn { transition: 0.3s; opacity: 0.4; border-bottom: 2px solid transparent; }
+        .tab-active { opacity: 1; border-bottom: 2px solid var(--amber); color: var(--amber); font-weight: 700; }
+
+        .progress-bar-inner {
+            transition: width 0.5s ease-out;
+            background: linear-gradient(90deg, #fbbf24, #f59e0b);
+        }
+
+        #render-canvas { 
+            width: 100%; height: auto; 
+            aspect-ratio: 16 / 9;
+            border-radius: 1.5rem; 
+            background: #000;
+        }
+
+        .cursor {
+            display: inline-block;
+            width: 2px; height: 1.2em;
+            background: var(--amber);
+            margin-left: 4px;
+            animation: blink 0.8s infinite;
+            vertical-align: middle;
+        }
+        @keyframes blink { 50% { opacity: 0; } }
+
+        .file-item { 
+            background: rgba(255,255,255,0.03); 
+            border-radius: 1rem; 
+            padding: 1rem; 
+            margin-bottom: 0.75rem; 
+            border: 1px solid rgba(255,255,255,0.05); 
+            transition: all 0.3s ease;
+        }
+        .file-item:hover {
+            background: rgba(255,255,255,0.05);
+            border-color: rgba(251, 191, 36, 0.2);
+        }
+        .scroll-list { max-height: 40vh; overflow-y: auto; padding-right: 8px; }
+
+        input[type="text"] {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: white;
+            outline: none;
+            transition: 0.3s;
+        }
+        input[type="text"]:focus {
+            border-color: var(--amber);
+            background: rgba(255,255,255,0.1);
+        }
+    </style>
+</head>
+<body class="p-6">
+
+    <!-- Step 1: Mode Selection -->
+    <div id="ui-intro" class="w-full max-w-4xl text-center">
+        <h1 class="text-4xl md:text-6xl font-light tracking-[0.4em] text-white font-montserrat mb-4">VIBE STUDIO</h1>
+        <p class="text-gray-500 text-[10px] tracking-[0.6em] uppercase mb-16">Select Engine Logic</p>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-10">
+            <div onclick="openOstSubMenu()" class="mode-card glass-panel p-12 rounded-[3rem]">
+                <div class="text-6xl mb-8">🎬</div>
+                <h2 class="text-2xl font-bold font-montserrat text-amber-400 mb-2 tracking-widest">OST MODE</h2>
+                <p class="text-gray-400 text-[11px] leading-relaxed tracking-wider uppercase">정밀 분석 또는 수동 제목 입력<br>곡별 개별 이미지 생성</p>
+            </div>
+            <div onclick="selectMode('JAZZ')" class="mode-card glass-panel p-12 rounded-[3rem]">
+                <div class="text-6xl mb-8">🎷</div>
+                <h2 class="text-2xl font-bold font-montserrat text-amber-400 mb-2 tracking-widest">JAZZ MODE</h2>
+                <p class="text-gray-400 text-[11px] leading-relaxed tracking-wider uppercase">종합 분석 + 통합 이미지<br>가장 빠른 생성 속도</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Step 1.5: OST Sub Menu -->
+    <div id="ui-ost-submenu" class="hidden w-full max-w-2xl text-center">
+        <button onclick="backToMain()" class="mb-12 text-[10px] text-gray-500 hover:text-white tracking-[0.3em]"><i class="fa-solid fa-arrow-left mr-2"></i> BACK TO MODES</button>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div onclick="selectMode('OST_AI')" class="mode-card glass-panel p-10 rounded-[2.5rem]">
+                <div class="text-4xl mb-4">🔍</div>
+                <h3 class="text-lg font-bold text-white mb-2 uppercase tracking-tighter">AI 원곡 분석</h3>
+                <p class="text-[9px] text-gray-500 uppercase">구글 검색으로 실제 제목 추적</p>
+            </div>
+            <div onclick="selectMode('OST_MANUAL')" class="mode-card glass-panel p-10 rounded-[2.5rem]">
+                <div class="text-4xl mb-4">✍️</div>
+                <h3 class="text-lg font-bold text-white mb-2 uppercase tracking-tighter">직접 제목 입력</h3>
+                <p class="text-[9px] text-gray-500 uppercase">내가 정한 제목으로 비주얼 생성</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Step 2: Main Interface -->
+    <div id="ui-main" class="hidden w-full max-w-2xl glass-panel rounded-[2.5rem] p-8 shadow-2xl">
+        <div class="flex items-center justify-between mb-8">
+            <button onclick="location.reload()" class="text-[10px] text-gray-500 hover:text-white tracking-[0.2em]"><i class="fa-solid fa-rotate-left mr-1.5"></i> RESET</button>
+            <div id="mode-badge" class="px-4 py-1.5 rounded-full bg-amber-400/10 text-amber-400 text-[10px] font-bold tracking-widest uppercase border border-amber-400/20">MODE</div>
+        </div>
+
+        <div class="flex mb-8 border-b border-white/5 text-[10px] font-montserrat tracking-[0.3em]">
+            <button id="tab1-btn" class="flex-1 py-4 tab-btn tab-active" onclick="setTab(1)">🎥 1. MP4 VERSION</button>
+            <button id="tab2-btn" class="flex-1 py-4 tab-btn" onclick="setTab(2)">🎵 2. MP3 VERSION</button>
+        </div>
+
+        <div id="ui-upload" class="space-y-4">
+            <div class="flex items-center justify-between text-xs text-gray-400 font-medium px-1">
+                <span>곡 대기열 (최소 3곡 필요)</span>
+                <span class="text-amber-400 font-bold text-[10px]" id="count-badge">0 / 3 Loaded</span>
+            </div>
+            
+            <div id="file-list" class="scroll-list"></div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+                <!-- Batch Upload Element -->
+                <label class="bg-amber-400 hover:bg-amber-300 text-black py-4 px-3 rounded-2xl font-bold tracking-widest cursor-pointer shadow-lg text-center flex items-center justify-center gap-2 text-xs transition-all active:scale-95">
+                    <i class="fa-solid fa-cloud-arrow-up"></i> 한꺼번에 올리기
+                    <input type="file" id="batch-upload-input" multiple onchange="handleBatchUpload(this)" class="hidden">
+                </label>
+                
+                <button onclick="addSlot()" class="py-4 border border-dashed border-white/20 rounded-2xl text-gray-400 text-[10px] hover:text-amber-400 hover:border-amber-400/40 transition-all uppercase flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-plus text-[8px]"></i> 개별 추가
+                </button>
+                
+                <button id="start-btn" disabled class="bg-gray-800 text-gray-600 py-4 rounded-2xl font-bold tracking-widest cursor-not-allowed transition-all uppercase flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-wand-magic-sparkles text-xs"></i> Render Video
+                </button>
+            </div>
+        </div>
+
+        <!-- Progress UI -->
+        <div id="ui-processing" class="hidden py-12 text-center">
+            <div class="relative w-20 h-20 mx-auto mb-6">
+                <div class="absolute inset-0 border-2 border-white/5 rounded-full"></div>
+                <div class="absolute inset-0 border-2 border-amber-400 rounded-full border-t-transparent animate-spin"></div>
+            </div>
+            <p id="status-text" class="text-white font-light tracking-[0.1em] text-sm uppercase mb-2">Engine Starting...</p>
+            <div class="w-full bg-white/5 h-1.5 rounded-full overflow-hidden mb-6">
+                <div id="progress-bar" class="progress-bar-inner h-full w-0"></div>
+            </div>
+            <div class="flex justify-center gap-8 text-[8px] text-gray-500 tracking-[0.2em] uppercase">
+                <div><p class="mb-0.5">ETA</p><p id="eta-text" class="text-white font-bold">-</p></div>
+                <div><p class="mb-0.5">PROGRESS</p><p id="percent-text" class="text-white font-bold">0%</p></div>
+            </div>
+        </div>
+
+        <!-- Encoding Canvas Presentation -->
+        <div id="ui-encoding" class="hidden flex flex-col gap-6">
+            <div class="flex justify-between items-center text-[9px] font-montserrat tracking-widest text-gray-500">
+                <span class="text-amber-400 animate-pulse font-bold flex items-center gap-1.5">
+                    <span class="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block animate-ping"></span>
+                    ● SYNTHESIZING VIDEO (REALTIME RECORDING)
+                </span>
+                <span id="timer-display" class="font-bold">00:00 / 00:00</span>
+            </div>
+            <canvas id="render-canvas" width="1920" height="1080"></canvas>
+            <div class="text-center py-6 px-4 bg-white/5 rounded-[2rem] border border-white/10">
+                <div class="flex justify-center items-center h-8">
+                    <span id="typing-ui" class="text-amber-400 font-montserrat text-sm tracking-widest uppercase italic font-semibold"></span>
+                    <span class="cursor"></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Final Export and Download Screen -->
+        <div id="ui-result" class="hidden flex flex-col gap-8 text-center">
+            <div class="rounded-[2rem] overflow-hidden border border-white/10 aspect-video bg-black shadow-2xl">
+                <video id="output-video" controls class="w-full h-full"></video>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-4">
+                <button onclick="location.reload()" class="flex-1 bg-white/5 hover:bg-white/10 text-white py-4 rounded-2xl font-bold tracking-widest text-xs transition-all uppercase border border-white/10">
+                    <i class="fa-solid fa-rotate mr-1"></i> 새 빌드 생성
+                </button>
+                <a id="dl-link" class="flex-1 bg-amber-400 text-black py-4 rounded-2xl font-black tracking-[0.2em] text-xs hover:bg-amber-300 transition-all shadow-xl uppercase flex items-center justify-center gap-1.5">
+                    컴필레이션 소장하기 <i class="fa-solid fa-download"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const apiKey = ""; 
+        let currentMode = ""; // OST_AI, OST_MANUAL, JAZZ
+        let currentTab = 1; 
+        let playlist = [];
+        let totalDuration = 0;
+        let audioCtx;
+        const FPS = 30;
+        const rawFileData = new Map();
+        const slotOrder = [];
+
+        // Typewriter dynamic visual composer
+        const Typewriter = {
+            current: "", target: "", isDeleting: false, lastTick: 0, speed: 90, delSpeed: 40,
+            tick(target, time) {
+                if (this.target !== target) { this.target = target; this.isDeleting = this.current.length > 0; }
+                const interval = this.isDeleting ? this.delSpeed : this.speed;
+                if (time - this.lastTick < interval) return;
+                this.lastTick = time;
+                if (this.isDeleting) { 
+                    this.current = this.current.slice(0, -1); 
+                    if (this.current === "") this.isDeleting = false; 
+                } else { 
+                    if (this.current.length < this.target.length) this.current = this.target.slice(0, this.current.length + 1); 
+                }
+            }
+        };
+
+        function openOstSubMenu() {
+            document.getElementById('ui-intro').classList.add('hidden');
+            document.getElementById('ui-ost-submenu').classList.remove('hidden');
+        }
+
+        function backToMain() {
+            document.getElementById('ui-ost-submenu').classList.add('hidden');
+            document.getElementById('ui-intro').classList.remove('hidden');
+        }
+
+        function selectMode(mode) {
+            currentMode = mode;
+            document.getElementById('ui-intro').classList.add('hidden');
+            document.getElementById('ui-ost-submenu').classList.add('hidden');
+            document.getElementById('ui-main').classList.remove('hidden');
+            document.getElementById('mode-badge').innerText = `MODE: ${mode.replace('_', ' ')}`;
+            setTab(1);
+        }
+
+        function setTab(n) {
+            currentTab = n;
+            document.getElementById('tab1-btn').className = `flex-1 py-4 tab-btn ${n===1?'tab-active':''}`;
+            document.getElementById('tab2-btn').className = `flex-1 py-4 tab-btn ${n===2?'tab-active':''}`;
+            
+            // Re-configure file element accepts
+            const batchInput = document.getElementById('batch-upload-input');
+            if (batchInput) {
+                batchInput.accept = n === 1 ? "video/mp4" : "audio/mpeg,audio/mp3";
+            }
+
+            rawFileData.clear();
+            slotOrder.length = 0;
+            initSlots();
+        }
+
+        function initSlots() {
+            const list = document.getElementById('file-list');
+            list.innerHTML = '';
+            for(let i=0; i<3; i++) addSlot();
+            updateUI();
+        }
+
+        function addSlot() {
+            const id = Math.random().toString(36).substr(2, 9);
+            slotOrder.push(id);
+            const div = document.createElement('div');
+            div.className = "file-item space-y-3";
+            div.id = `slot-container-${id}`;
+            const accept = currentTab === 1 ? "video/mp4" : "audio/mpeg,audio/mp3";
+            
+            let manualInput = '';
+            if(currentMode === 'OST_MANUAL') {
+                manualInput = `
+                    <input type="text" placeholder="노래 제목 직접 입력 (Enter Song Title)" data-id="${id}" 
+                    class="w-full p-3.5 rounded-xl text-[10px] tracking-widest uppercase manual-title-input">
+                `;
+            }
+
+            div.innerHTML = `
+                <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                    <div class="flex items-center gap-2 overflow-hidden flex-1">
+                        <span class="w-6 h-6 rounded-lg bg-white/5 flex items-center justify-center text-[9px] text-amber-400 font-bold border border-white/10 slot-index-tag">#${slotOrder.length}</span>
+                        <span id="info-span-${id}" class="text-[10px] text-gray-500 font-medium truncate">대기 중...</span>
+                    </div>
+                    <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+                        <label class="px-3.5 py-1.5 bg-white/5 hover:bg-white/10 border border-white/10 text-[9px] font-semibold tracking-wider rounded-xl cursor-pointer transition-all uppercase select-none">
+                            파일 찾기
+                            <input type="file" accept="${accept}" data-id="${id}" onchange="handleFileChange(this)" class="hidden">
+                        </label>
+                        <button onclick="removeSlot('${id}')" class="w-7 h-7 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/15 flex items-center justify-center text-[10px] transition-all">
+                            <i class="fa-regular fa-trash-can"></i>
+                        </button>
+                    </div>
+                </div>
+                ${manualInput}
+            `;
+            document.getElementById('file-list').appendChild(div);
+            reorderNumbers();
+        }
+
+        async function handleBatchUpload(input) {
+            const files = Array.from(input.files);
+            if (files.length === 0) return;
+
+            // Delete existing empty files
+            const emptyIds = slotOrder.filter(id => !rawFileData.has(id));
+            emptyIds.forEach(id => removeSlot(id));
+
+            const list = document.getElementById('file-list');
+            const accept = currentTab === 1 ? "video/mp4" : "audio/mpeg,audio/mp3";
+
+            for (const file of files) {
+                const id = Math.random().toString(36).substr(2, 9);
+                slotOrder.push(id);
+
+                const div = document.createElement('div');
+                div.className = "file-item space-y-3";
+                div.id = `slot-container-${id}`;
+
+                let manualInput = '';
+                const baseName = file.name.replace(/\.[^/.]+$/, "");
+                if (currentMode === 'OST_MANUAL') {
+                    manualInput = `
+                        <input type="text" placeholder="노래 제목 직접 입력 (Enter Song Title)" data-id="${id}" 
+                        class="w-full p-3.5 rounded-xl text-[10px] tracking-widest uppercase manual-title-input" value="${baseName}">
+                    `;
+                }
+
+                div.innerHTML = `
+                    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                        <div class="flex items-center gap-2 overflow-hidden flex-1">
+                            <span class="w-6 h-6 rounded-lg bg-white/5 flex items-center justify-center text-[9px] text-amber-400 font-bold border border-white/10 slot-index-tag">#${slotOrder.length}</span>
+                            <span id="info-span-${id}" class="text-[10px] text-green-400 font-medium truncate">${file.name}</span>
+                        </div>
+                        <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+                            <label class="px-3.5 py-1.5 bg-white/5 hover:bg-white/10 border border-white/10 text-[9px] font-semibold tracking-wider rounded-xl cursor-pointer transition-all uppercase select-none">
+                                변경
+                                <input type="file" accept="${accept}" data-id="${id}" onchange="handleFileChange(this)" class="hidden">
+                            </label>
+                            <button onclick="removeSlot('${id}')" class="w-7 h-7 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/15 flex items-center justify-center text-[10px] transition-all">
+                                <i class="fa-regular fa-trash-can"></i>
+                            </button>
+                        </div>
+                    </div>
+                    ${manualInput}
+                `;
+                list.appendChild(div);
+
+                // Fetch file buffers
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    rawFileData.set(id, { name: file.name, buffer: e.target.result });
+                    updateUI();
+                };
+                reader.readAsArrayBuffer(file);
+            }
+
+            reorderNumbers();
+            input.value = '';
+        }
+
+        function removeSlot(id) {
+            const index = slotOrder.indexOf(id);
+            if (index > -1) {
+                slotOrder.splice(index, 1);
+                rawFileData.delete(id);
+                const el = document.getElementById(`slot-container-${id}`);
+                if (el) el.remove();
+                reorderNumbers();
+                updateUI();
+            }
+        }
+
+        function reorderNumbers() {
+            slotOrder.forEach((id, idx) => {
+                const el = document.getElementById(`slot-container-${id}`);
+                if (el) {
+                    const idxTag = el.querySelector('.slot-index-tag');
+                    if (idxTag) idxTag.innerText = `#${idx + 1}`;
+                }
+            });
+        }
+
+        function handleFileChange(input) {
+            const id = input.dataset.id;
+            const file = input.files[0];
+            const infoSpan = document.getElementById(`info-span-${id}`);
+            if (file) {
+                infoSpan.className = "text-[10px] text-green-400 font-medium truncate";
+                infoSpan.innerText = file.name;
+
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    rawFileData.set(id, { name: file.name, buffer: e.target.result });
+                    updateUI();
+                };
+                reader.readAsArrayBuffer(file);
+            } else {
+                rawFileData.delete(id);
+                infoSpan.className = "text-[10px] text-gray-500 font-medium truncate";
+                infoSpan.innerText = "대기 중...";
+                updateUI();
+            }
+        }
+
+        function updateUI() {
+            const btn = document.getElementById('start-btn');
+            const totalLoaded = rawFileData.size;
+            document.getElementById('count-badge').innerText = `${totalLoaded} / 3 Loaded`;
+            
+            if (totalLoaded >= 3) {
+                btn.disabled = false;
+                btn.className = "bg-amber-400 text-black py-4 rounded-2xl font-bold tracking-widest cursor-pointer hover:bg-amber-300 shadow-lg scale-100 hover:scale-[1.02] active:scale-95 transition-all uppercase flex items-center justify-center gap-1.5 text-xs";
+            } else {
+                btn.disabled = true;
+                btn.className = "bg-gray-800 text-gray-600 py-4 rounded-2xl font-bold tracking-widest cursor-not-allowed transition-all uppercase flex items-center justify-center gap-1.5 text-xs";
+            }
+        }
+
+        function updateProgress(percent, status, eta) {
+            document.getElementById('progress-bar').style.width = `${percent}%`;
+            document.getElementById('percent-text').innerText = `${Math.round(percent)}%`;
+            document.getElementById('status-text').innerText = status;
+            document.getElementById('eta-text').innerText = eta;
+        }
+
+        async function fetchWithRetry(url, options) {
+            let lastError;
+            for (let i = 0; i < 5; i++) {
+                try {
+                    const res = await fetch(url, options);
+                    if (!res.ok) {
+                        const errorBody = await res.text();
+                        throw new Error(`API Error ${res.status}: ${errorBody}`);
+                    }
+                    const data = await res.json();
+                    if (!data) throw new Error("Empty response body");
+                    return data;
+                } catch (e) {
+                    lastError = e;
+                    await new Promise(r => setTimeout(r, Math.pow(2, i) * 1000));
+                }
+            }
+            throw lastError;
+        }
+
+        async function fetchOstAiInfo(fileName) {
+            // Using standard gemini-3-flash-preview model for high precision
+            const prompt = `당신은 세계적인 음악 평론가입니다. 파일명 "${fileName.replace(/\.[^/.]+$/, "")}"을 바탕으로 실제 정식 사운드트랙(OST) 명칭 또는 앨범 명칭을 추적하세요. 해당 노래 무드에 완벽한 신카이 마코토(Makoto Shinkai) 스타일의 아름답고 수려한 시네마틱 배경묘사 프롬프트를 영어로 작성하세요. 반드시 다음의 순수한 JSON 규격으로만 회신하세요: {"title": "정식 한글/영문곡 제목", "imagePrompt": "영어 이미지 프롬프트"}`;
+            const res = await fetchWithRetry(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`, {
+                method: "POST", headers: {"Content-Type":"application/json"},
+                body: JSON.stringify({ 
+                    contents: [{ parts: [{ text: prompt }] }], 
+                    tools: [{ "google_search": {} }], 
+                    generationConfig: { responseMimeType: "application/json" } 
+                })
+            });
+            return JSON.parse(res.candidates[0].content.parts[0].text);
+        }
+
+        async function fetchManualPrompt(userTitle) {
+            const prompt = `Create a breathtaking, high-quality cinematic masterpiece scenery prompt matching the theme of "${userTitle}". Standardize it for Ghibli/Shinkai Makoto animated skies. Return JSON schema precisely: {"imagePrompt": "highly detailed english illustration prompt, sunset glow"}`;
+            const res = await fetchWithRetry(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`, {
+                method: "POST", headers: {"Content-Type":"application/json"},
+                body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json" } })
+            });
+            return JSON.parse(res.candidates[0].content.parts[0].text);
+        }
+
+        async function fetchJazzTotal(names) {
+            const cleanedNames = names.map(n => n.replace(/\.[^/.]+$/, ""));
+            const prompt = `We have the following tracks: [${cleanedNames.join(", ")}]. Map these to poetic noir jazz bar aesthetic track titles, and construct a detailed master design image prompt representing a warm vintage 1970s mid-century jazz bar room, rainy night. Output strictly as JSON: {"titles": ["Jazz Track Title 1", "Jazz Track Title 2", ...], "imagePrompt": "cozy jazz bar room with golden glowing lighting, cinematic atmosphere"}`;
+            const res = await fetchWithRetry(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`, {
+                method: "POST", headers: {"Content-Type":"application/json"},
+                body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json" } })
+            });
+            return JSON.parse(res.candidates[0].content.parts[0].text);
+        }
+
+        async function generateImage(promptText) {
+            try {
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/imagen-4.0-generate-001:predict?key=${apiKey}`;
+                const res = await fetchWithRetry(url, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ 
+                        instances: [{ prompt: `${promptText}, 16:9 aspect ratio, cinematic, masterpiece, no text, highly detailed, serene illustration` }], 
+                        parameters: { sampleCount: 1 } 
+                    })
+                });
+                
+                if (!res.predictions || !res.predictions[0] || !res.predictions[0].bytesBase64Encoded) {
+                    throw new Error("Invalid image model response");
+                }
+
+                const img = new Image();
+                img.src = `data:image/png;base64,${res.predictions[0].bytesBase64Encoded}`;
+                await new Promise((resolve, reject) => {
+                    img.onload = resolve;
+                    img.onerror = () => reject(new Error("Failed loading imagery"));
+                });
+                return img;
+            } catch (err) {
+                console.warn("API Image generation timed out or failed. Falling back to signature generated aesthetic canvas.", err);
+                return createFallbackAestheticArt(promptText);
+            }
+        }
+
+        function createFallbackAestheticArt(themePrompt) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1920;
+            canvas.height = 1080;
+            const ctx = canvas.getContext('2d');
+
+            // Warm starry night digital landscape
+            const grad = ctx.createRadialGradient(960, 540, 150, 960, 540, 1000);
+            grad.addColorStop(0, '#0c102b');
+            grad.addColorStop(0.5, '#05071a');
+            grad.addColorStop(1, '#000000');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 1920, 1080);
+
+            // Ambient background starry particles
+            for (let i = 0; i < 200; i++) {
+                const x = Math.random() * 1920;
+                const y = Math.random() * 1080;
+                const radius = Math.random() * 1.5 + 0.5;
+                ctx.fillStyle = `rgba(251, 191, 36, ${Math.random() * 0.4 + 0.1})`;
+                ctx.beginPath();
+                ctx.arc(x, y, radius, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Central golden grid matrices
+            ctx.strokeStyle = 'rgba(251, 191, 36, 0.06)';
+            ctx.lineWidth = 1;
+            for(let j = 120; j < 800; j += 70) {
+                ctx.beginPath();
+                ctx.arc(960, 540, j, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            const img = new Image();
+            img.src = canvas.toDataURL();
+            return new Promise((resolve) => {
+                img.onload = () => resolve(img);
+            });
+        }
+
+        document.getElementById('start-btn').onclick = async () => {
+            try {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                document.getElementById('ui-upload').classList.add('hidden');
+                document.getElementById('ui-processing').classList.remove('hidden');
+
+                playlist = [];
+                let offset = 0;
+                const activeIds = slotOrder.filter(id => rawFileData.has(id));
+                const total = activeIds.length;
+
+                if (currentMode.startsWith("OST")) {
+                    for(let i = 0; i < total; i++) {
+                        const id = activeIds[i];
+                        const file = rawFileData.get(id);
+                        let info;
+                        
+                        if(currentMode === "OST_AI") {
+                            updateProgress((i/total)*100, `Searching Details for: ${file.name}`, `${(total-i)*10}s`);
+                            info = await fetchOstAiInfo(file.name);
+                        } else {
+                            const userTitle = document.querySelector(`.manual-title-input[data-id="${id}"]`).value || "Untitled Vibe";
+                            updateProgress((i/total)*100, `Mapping Theme: ${userTitle}`, `${(total-i)*6}s`);
+                            const pData = await fetchManualPrompt(userTitle);
+                            info = { title: userTitle, imagePrompt: pData.imagePrompt };
+                        }
+
+                        updateProgress((i/total)*100 + 10, `Generating Scene: ${info.title}`, `${(total-i)*5}s`);
+                        const img = await generateImage(info.imagePrompt);
+                        
+                        const blobUrl = URL.createObjectURL(new Blob([file.buffer]));
+                        const dur = await new Promise(r => {
+                            const el = document.createElement(currentTab === 1 ? 'video' : 'audio');
+                            el.src = blobUrl; 
+                            el.onloadedmetadata = () => r(el.duration);
+                        });
+                        playlist.push({ buffer: file.buffer, title: info.title, image: img, duration: dur, start: offset });
+                        offset += dur;
+                        URL.revokeObjectURL(blobUrl);
+                    }
+                } else {
+                    updateProgress(20, "Analyzing playlist mood context...", "12s");
+                    const names = activeIds.map(id => rawFileData.get(id).name);
+                    const jazzData = await fetchJazzTotal(names);
+                    
+                    updateProgress(50, "Generating unified master design visual...", "6s");
+                    const masterImg = await generateImage(jazzData.imagePrompt);
+
+                    for(let i = 0; i < total; i++) {
+                        const file = rawFileData.get(activeIds[i]);
+                        const blobUrl = URL.createObjectURL(new Blob([file.buffer]));
+                        const dur = await new Promise(r => {
+                            const el = document.createElement(currentTab === 1 ? 'video' : 'audio');
+                            el.src = blobUrl; 
+                            el.onloadedmetadata = () => r(el.duration);
+                        });
+                        playlist.push({ buffer: file.buffer, title: jazzData.titles[i] || `Track ${i+1}`, image: masterImg, duration: dur, start: offset });
+                        offset += dur;
+                        URL.revokeObjectURL(blobUrl);
+                    }
+                }
+
+                totalDuration = offset;
+                startPlayback();
+            } catch (err) {
+                console.error(err);
+                document.getElementById('ui-processing').classList.add('hidden');
+                document.getElementById('ui-upload').classList.remove('hidden');
+                alert("처리 과정 중 오류가 발생하였습니다: " + err.message);
+            }
+        };
+
+        function startPlayback() {
+            document.getElementById('ui-processing').classList.add('hidden');
+            document.getElementById('ui-encoding').classList.remove('hidden');
+
+            const canvas = document.getElementById('render-canvas');
+            const ctx = canvas.getContext('2d');
+            const dest = audioCtx.createMediaStreamDestination();
+            const stream = canvas.captureStream(FPS);
+            const combined = new MediaStream([...stream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
+
+            let selectedCodec = 'video/webm;codecs=vp9,opus';
+            if (!MediaRecorder.isTypeSupported(selectedCodec)) {
+                selectedCodec = 'video/webm;codecs=vp8,opus';
+            }
+            if (!MediaRecorder.isTypeSupported(selectedCodec)) {
+                selectedCodec = 'video/webm';
+            }
+            if (!MediaRecorder.isTypeSupported(selectedCodec)) {
+                selectedCodec = 'video/mp4';
+            }
+
+            const recorder = new MediaRecorder(combined, { mimeType: selectedCodec });
+            const chunks = [];
+            recorder.ondataavailable = e => chunks.push(e.data);
+            recorder.onstop = () => {
+                const finalBlob = new Blob(chunks, { type: selectedCodec.includes('mp4') ? 'video/mp4' : 'video/webm' });
+                const url = URL.createObjectURL(finalBlob);
+                
+                document.getElementById('output-video').src = url;
+                const dlLink = document.getElementById('dl-link');
+                dlLink.href = url;
+                dlLink.download = `vibe_studio_compilation.${selectedCodec.includes('mp4') ? 'mp4' : 'webm'}`;
+                
+                document.getElementById('ui-encoding').classList.add('hidden');
+                document.getElementById('ui-result').classList.remove('hidden');
+            };
+
+            recorder.start();
+            const startTime = performance.now();
+            let curIdx = -1;
+            let curSrc = null;
+
+            async function render(time) {
+                const elapsed = (performance.now() - startTime) / 1000;
+                if(elapsed >= totalDuration) {
+                    if(curSrc) { try { curSrc.stop(); } catch(e) {} }
+                    recorder.stop();
+                    return;
+                }
+
+                const sIdx = playlist.findIndex(s => elapsed >= s.start && elapsed < (s.start + s.duration));
+                const song = playlist[sIdx === -1 ? playlist.length - 1 : sIdx];
+
+                if(sIdx !== curIdx && sIdx !== -1) {
+                    curIdx = sIdx;
+                    if(curSrc) { try { curSrc.stop(); } catch(e) {} }
+                    try {
+                        const decodedBuf = await audioCtx.decodeAudioData(song.buffer.slice(0));
+                        curSrc = audioCtx.createBufferSource();
+                        curSrc.buffer = decodedBuf;
+                        curSrc.connect(dest);
+                        curSrc.connect(audioCtx.destination);
+                        curSrc.start(0);
+                    } catch (e) {
+                        console.error("Audio decoding issue:", e);
+                    }
+                }
+
+                // Tick custom typography typewriter
+                Typewriter.tick(song.title, time);
+                document.getElementById('typing-ui').innerText = Typewriter.current;
+
+                // 1. Draw static scenic background
+                ctx.drawImage(song.image, 0, 0, 1920, 1080);
+                
+                // 2. Linear dark glass aesthetic gradients (No soundwaves, pure clean state)
+                const grad = ctx.createLinearGradient(0, 0, 0, 1080);
+                grad.addColorStop(0, "rgba(2, 6, 23, 0.7)");
+                grad.addColorStop(0.5, "rgba(0, 0, 0, 0.15)");
+                grad.addColorStop(1, "rgba(2, 6, 23, 0.85)");
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, 1920, 1080);
+
+                // 3. Typographical text elements rendering (Exactly as requested)
+                ctx.textAlign = "center";
+                ctx.fillStyle = "rgba(255, 255, 255, 0.65)";
+                ctx.font = "200 20px 'Montserrat'";
+                ctx.letterSpacing = "12px";
+                ctx.fillText("NOW PLAYING", 960, 100);
+
+                ctx.fillStyle = "white";
+                ctx.font = "italic 400 42px 'Playfair Display'";
+                ctx.letterSpacing = "4px";
+                ctx.fillText(Typewriter.current, 960, 165);
+
+                ctx.fillStyle = "rgba(255, 255, 255, 0.4)";
+                ctx.font = "700 13px 'Montserrat'";
+                ctx.letterSpacing = "5px";
+                ctx.fillText(`TRACK ${curIdx + 1} / ${playlist.length}`, 960, 1010);
+
+                const m = Math.floor(elapsed/60).toString().padStart(2,'0');
+                const s = Math.floor(elapsed%60).toString().padStart(2,'0');
+                const tm = Math.floor(totalDuration/60).toString().padStart(2,'0');
+                const ts = Math.floor(totalDuration%60).toString().padStart(2,'0');
+                document.getElementById('timer-display').innerText = `${m}:${s} / ${tm}:${ts}`;
+
+                requestAnimationFrame(render);
+            }
+            requestAnimationFrame(render);
+        }
+    </script>
+</body>
+</html>
